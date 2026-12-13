@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gaze</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#ECEBF0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16151C" media="(prefers-color-scheme: dark)">
+<style>
+  :root { --paper: #ECEBF0; --ink: #17161D; --blue: #3255A4; --blend: multiply; }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #16151C; --ink: #EFEDF5; --blue: #6F8CE0; --blend: normal; }
+  }
+  html, body { height: 100%; margin: 0; background: var(--paper); }
+  body { display: grid; place-items: center; }
+  svg { width: min(56vw, 360px); height: auto; }
+  .ink { stroke: var(--ink); }
+  .pupil { fill: var(--ink); }
+  .blue { stroke: var(--blue); mix-blend-mode: var(--blend); }
+  .pink { mix-blend-mode: var(--blend); }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 240 160" role="img" aria-label="gaze">
+  <path fill="#FFE800" d="M20 80 Q120 -10 220 80 Q120 34 20 80Z"/>
+  <path class="pink" fill="#FF48B0" d="M152.3 82.0C151.8 88.2 145.1 93.9 140.7 99.4C136.3 104.8 132.0 112.6 125.8 114.6C119.5 116.6 108.5 115.2 103.0 111.4C97.6 107.6 94.6 98.3 93.0 91.8C91.5 85.3 92.1 79.1 93.7 72.4C95.3 65.8 97.3 55.2 102.6 51.8C107.8 48.5 118.3 50.7 125.2 52.4C132.1 54.1 139.2 57.1 143.8 62.1C148.3 67.0 152.8 75.8 152.3 82.0Z"/>
+  <path class="blue" fill="none" stroke-width="5" d="M26 85 Q126 -4 226 85 Q126 174 26 85Z"/>
+  <path class="ink" fill="none" stroke-width="6" stroke-linejoin="round" d="M20 80 Q120 -10 220 80 Q120 170 20 80Z"/>
+  <circle class="pupil" cx="120" cy="82" r="13"/>
+</svg>
+</body>
+</html>
