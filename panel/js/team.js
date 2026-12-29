@@ -3,11 +3,13 @@ import {h, part} from './dom.js';
 import {photosOf, PHOTO_FIELDS, keyOf, same, titleOf} from './model.js';
 import {LABELS, show} from './form.js';
 import {miniature} from './frames.js';
+import {player} from './films.js';
+import {platform} from './film.js';
 import * as store from './store.js';
 
 const REVIEW = {new: 'czeka na przejrzenie', approved: 'w aplikacji', rejected: 'odrzucona'}, STATUS = {pending: 'czeka na zgodę', accepted: 'przyjęte', rejected: 'odrzucone', withdrawn: 'wycofane'};
 const when = t => new Date(t).toLocaleString('pl-PL', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
-const what = c => c.action === 'fields' ? [...new Set(Object.keys(c.payload).map(f => PHOTO_FIELDS.includes(f) ? 'Zdjęcia' : LABELS[f] || f))].join(', ') : {frame: 'Kadr', review: {approved: 'Wpuszczenie do aplikacji', rejected: 'Odrzucenie', new: 'Powrót do „Nowe”'}[c.payload], no_photo: c.payload ? 'Zostaw bez zdjęcia' : 'Przywrócenie na listę bez zdjęcia'}[c.action];
+const what = c => c.action === 'fields' ? [...new Set(Object.keys(c.payload).map(f => PHOTO_FIELDS.includes(f) ? 'Zdjęcia' : LABELS[f] || f))].join(', ') : {frame: 'Kadr', review: {approved: 'Wpuszczenie do aplikacji', rejected: 'Odrzucenie', new: 'Powrót do „Nowe”'}[c.payload], film: {accepted: 'Film w aplikacji', rejected: 'Odrzucenie filmu', new: 'Film z powrotem do obejrzenia'}[c.payload.status], no_photo: c.payload ? 'Zostaw bez zdjęcia' : 'Przywrócenie na listę bez zdjęcia'}[c.action];
 
 /** Wiersze „teraz → propozycja”. `then` = wartości do pokazania po lewej. */
 function diff(c, it, then) {
@@ -17,11 +19,12 @@ function diff(c, it, then) {
     for (const f of Object.keys(c.payload)) if (!PHOTO_FIELDS.includes(f)) row(LABELS[f] || f, text(show(f, then.fields[f])), text(show(f, c.payload[f])));
     if (PHOTO_FIELDS.some(f => f in c.payload)) { const a = photosOf(then.fields), b = photosOf(c.payload); row('Zdjęcia', strip(a), strip(b)); if (a[0] && b[0]?.url === a[0].url && b[0].credit !== a[0].credit) row('Podpis', text(a[0].credit), text(b[0].credit)); }
   } else if (c.action === 'frame') row('Kadr', miniature(it.kind, c.item_id, then.frame), miniature(it.kind, c.item_id, c.payload));
+  else if (c.action === 'film') { const f = x => x ? h`<p><a href="${x.url}" target="_blank" rel="noreferrer">${x.author || platform(x.url)}</a></p>` : text('bez filmu'); row('Film', f(then.film), f(c.payload.film)); if (then.live) n.append(player(c.payload.url, c.payload.film?.vertical)); }
   else row(what(c), text(c.action === 'review' ? REVIEW[then.review] : then.noPhoto ? 'pominięte' : 'na liście'), text(c.action === 'review' ? REVIEW[c.payload] : c.payload ? 'pominięte' : 'na liście'));
   return n;
 }
-const now = (c, it) => ({label: 'Teraz', other: 'Propozycja', fields: it.row, frame: store.frames[c.item_id] || null, review: it.row.review, noPhoto: store.noPhoto.has(keyOf(it))});
-const past = c => ({label: 'Przed', other: 'Po', fields: c.before, frame: c.before, review: c.before, noPhoto: c.before});
+const now = (c, it) => ({label: 'Teraz', other: 'Propozycja', live: true, film: it.row.film, fields: it.row, frame: store.frames[c.item_id] || null, review: it.row.review, noPhoto: store.noPhoto.has(keyOf(it))});
+const past = c => ({label: 'Przed', other: 'Po', film: c.before?.film, fields: c.before, frame: c.before, review: c.before, noPhoto: c.before});
 
 /** Propozycje dla jednej pozycji. `run(f)` wykonuje zapis z obsługą błędu. */
 export function approvals(it, run) {

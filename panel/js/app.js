@@ -7,9 +7,11 @@ import {keyOf, photoProblem, plural, day, PHOTO_FIELDS} from './model.js';
 import {form, sourceNote} from './form.js';
 import {gallery, addPhoto} from './photos.js';
 import {boards} from './frames.js';
+import {filmView} from './films.js';
 import {approvals, historyView, peopleView, changedSince} from './team.js';
 
-const S = {kind: 'new', view: null, tab: 'txt', city: '', q: '', todo: false, key: null, sel: 0, change: false, busy: false, error: ''};
+const FILM_TABS = [['new', 'Do obejrzenia'], ['none', 'Bez filmu'], ['has', 'W aplikacji']];
+const S = {film: 'new', kind: 'new', view: null, tab: 'txt', city: '', q: '', todo: false, key: null, sel: 0, change: false, busy: false, error: ''};
 const checker = makeChecker({load: loadInBrowser, head: headInBrowser, store: localStorage, onChange: later(() => { if ($('#list')) list(); }, 400)});
 function later(f, ms) { let t = 0; return () => { t ||= setTimeout(() => { t = 0; f(); }, ms); }; }
 
@@ -51,8 +53,11 @@ const lack = it => photoProblem(it.row, checker.status);
 const solved = it => store.noPhoto.has(keyOf(it)) || !photoProblem(store.now(it), checker.status);
 const lacking = () => live().filter(it => !store.isNew(it) && lack(it));
 const hasFrame = it => { const p = store.photos(it)[0]; return !!(p && store.frameOf(p.url)); };
+const filmPool = tab => live().filter(it => it.kind === 'exhibition' && (tab === 'new' ? store.toWatch(it).length : tab === 'has' ? it.row.film : !it.row.film && !store.toWatch(it).length))
+  .sort((a, b) => !!a.row.permanent - !!b.row.permanent || (store.cityOf(b).localeCompare(store.cityOf(a), 'pl') || store.venueOf(a).name.localeCompare(store.venueOf(b).name, 'pl')));
 function pool() {
   if (S.kind === 'ask') return asked();
+  if (S.kind === 'film') return filmPool(S.film);
   if (S.kind === 'photo') return lacking().sort((a, b) => (lack(b) === 'dead') - (lack(a) === 'dead'));
   if (S.kind === 'new') return live().filter(store.isNew);
   return live().filter(it => it.kind === S.kind && !store.isNew(it) && store.cityOf(it) === S.city)
@@ -61,9 +66,8 @@ function pool() {
 function shell() {
   const n = h`<div></div>`;
   n.innerHTML = part`<aside><div class="head"><div class="brand">gaze</div>
-    <div class="seg" id="kind"><button data-k="new">Nowe <span id="newN"></span></button><button data-k="exhibition">Wystawy</button><button data-k="venue">Muzea</button></div>
-    <button class="alarm ask-tab" id="ask"><span>Do zgody</span><b></b></button>
-    <button class="alarm" id="alarm"><span>Bez zdjęcia</span><b></b></button>
+    <nav id="kind"><button data-k="ask" id="ask" class="pink">Do zgody<b></b></button><button data-k="new">Nowe<b id="newN"></b></button><button data-k="exhibition">Wystawy</button><button data-k="venue">Muzea</button><button data-k="film">Filmy<b id="filmN"></b></button><button data-k="photo" id="alarm" class="orange">Bez zdjęcia<b></b></button></nav>
+    <div class="seg" id="films">${FILM_TABS.map(([k, l]) => part`<button data-f="${k}">${l}</button>`)}</div>
     <input type="search" id="q" aria-label="Szukaj" placeholder="Szukaj">
     <div class="seg" id="city">${store.cityNames().map(c => part`<button data-c="${c}">${c}</button>`)}</div>
     <label class="check" id="todoRow"><input type="checkbox" id="todo"> Tylko bez ustawionego kadru</label></div>
@@ -72,10 +76,9 @@ function shell() {
   document.body.replaceChildren(...n.childNodes);
   document.querySelectorAll('#kind button').forEach(b => { b.onclick = () => { S.kind = b.dataset.k; first(); }; });
   document.querySelectorAll('#city button').forEach(b => { b.onclick = () => { S.city = b.dataset.c; first(); }; });
-  $('#ask').onclick = () => { S.kind = 'ask'; first(); };
+  document.querySelectorAll('#films button').forEach(b => { b.onclick = () => { S.film = b.dataset.f; first(); }; });
   $('#log').onclick = () => { S.view = 'log'; list(); draw(); act(async () => { await store.loadChanges(); draw(); }); };
   if ($('#people')) $('#people').onclick = () => { S.view = 'people'; list(); draw(); };
-  $('#alarm').onclick = () => { S.kind = 'photo'; first(); };
   $('#q').value = S.q; $('#q').oninput = e => { S.q = e.target.value; list(); };
   $('#todo').onchange = e => { S.todo = e.target.checked; list(); };
   $('#out').onclick = async () => { if (store.changed().length && !confirm('Niezapisane zmiany przepadną. Wylogować?')) return; store.discardAll(); await api.logout(); loginScreen(); };
@@ -84,10 +87,11 @@ function shell() {
 function list() {
   document.querySelectorAll('#kind button').forEach(b => b.setAttribute('aria-pressed', !S.view && b.dataset.k === S.kind));
   document.querySelectorAll('#city button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === S.city));
-  $('#newN').textContent = live().filter(store.isNew).length;
-  const n = lacking().filter(it => !solved(it)).length, across = S.kind === 'new' || S.kind === 'photo' || S.kind === 'ask', asks = asked().length;
-  $('#ask').hidden = !store.isOwner() || (!asks && S.kind !== 'ask'); $('#ask').setAttribute('aria-pressed', !S.view && S.kind === 'ask'); $('#ask b').textContent = asks;
-  $('#alarm').hidden = !lacking().length && S.kind !== 'photo'; $('#alarm').setAttribute('aria-pressed', !S.view && S.kind === 'photo'); $('#alarm b').textContent = n;
+  document.querySelectorAll('#films button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === S.film)); $('#films').hidden = S.kind !== 'film' || !!S.view;
+  $('#newN').textContent = live().filter(store.isNew).length || ''; $('#filmN').textContent = filmPool('new').length || '';
+  const n = lacking().filter(it => !solved(it)).length, across = S.kind === 'new' || S.kind === 'photo' || S.kind === 'ask' || S.kind === 'film', asks = asked().length;
+  $('#ask').hidden = !store.isOwner() || (!asks && S.kind !== 'ask'); $('#ask b').textContent = asks;
+  $('#alarm').hidden = !lacking().length && S.kind !== 'photo'; $('#alarm b').textContent = n;
   $('#city').hidden = across; $('#todoRow').hidden = across;
   const q = S.q.trim().toLowerCase();
   const items = pool().filter(it => (store.name(it) + ' ' + (store.venueOf(it)?.name || '')).toLowerCase().includes(q) && (across || !S.todo || !hasFrame(it)));
@@ -97,7 +101,7 @@ function list() {
     if (left) out.push(h`<p class="small" style="padding:6px">Sprawdzam zdjęcia, zostało ${left}</p>`);
     else if (unknown) out.push(h`<p class="small" style="padding:6px">Nie udało się sprawdzić: ${unknown}. Panel spróbuje przy następnym otwarciu.</p>`);
   }
-  if (!items.length) out.push(h`<p class="small" style="padding:12px">${q || S.todo ? 'Nic nie pasuje. Zmień wyszukiwanie albo filtr.' : S.kind === 'ask' ? 'Nic nie czeka na zgodę.' : S.kind === 'new' ? 'Wszystko przejrzane.' : 'Nic tu nie ma.'}</p>`);
+  if (!items.length) out.push(h`<p class="small" style="padding:12px">${q || S.todo ? 'Nic nie pasuje. Zmień wyszukiwanie albo filtr.' : S.kind === 'ask' ? 'Nic nie czeka na zgodę.' : S.kind === 'new' || (S.kind === 'film' && S.film === 'new') ? 'Wszystko przejrzane.' : 'Nic tu nie ma.'}</p>`);
   for (const it of items) {
     const k = keyOf(it), p = store.photos(it)[0], none = !p || photoProblem(store.now(it), checker.status);
     if (S.kind === 'photo') { const s = lack(it) === 'dead' ? 'Zdjęcie przestało działać' : 'Nigdy nie było zdjęcia'; if (s !== sec) out.push(h`<p class="sec">${sec = s}</p>`); }
@@ -110,7 +114,7 @@ function list() {
   box.replaceChildren(...out); box.scrollTop = at; bar(); return items;
 }
 function first() {
-  S.view = null;
+  S.view = null; if (S.kind === 'film' && S.film === 'new' && !filmPool('new').length) S.film = 'none';
   if (S.kind === 'photo') S.tab = 'img'; $('#list').scrollTop = 0; S.key = null; S.sel = 0; S.change = false; S.error = '';
   const l = list(); S.key = l[0] ? keyOf(l[0]) : null; list(); draw(); $('#main').scrollTop = 0;
 }
@@ -120,14 +124,15 @@ function draw() {
   const m = $('#main'), it = cur(); m.replaceChildren(); bar();
   if (S.view === 'log') { m.append(historyView({open: show, undo: undoChange, withdraw: c => act(async () => { await store.withdraw(c); draw(); })})); return; }
   if (S.view === 'people') { drawPeople(m); return; }
-  if (!it) { m.append(h`<p class="small">${S.kind === 'ask' ? 'Nic nie czeka na zgodę.' : S.kind === 'new' ? 'Nic do przejrzenia. Nowe wystawy pojawią się tu po następnym pobraniu.' : 'Wybierz pozycję z listy.'}</p>`); return; }
+  if (!it) { m.append(h`<p class="small">${S.kind === 'ask' ? 'Nic nie czeka na zgodę.' : S.kind === 'film' ? 'Nic do obejrzenia. Wystawy, dla których warto poszukać filmu, są w „Bez filmu”.' : S.kind === 'new' ? 'Nic do przejrzenia. Nowe wystawy pojawią się tu po następnym pobraniu.' : 'Wybierz pozycję z listy.'}</p>`); return; }
   const ps = store.photos(it); S.sel = Math.min(S.sel, Math.max(0, ps.length - 1));
   const p = ps[S.sel], r = store.now(it), bits = [it.kind === 'venue' ? it.row.district : store.venueOf(it)?.name, it.kind === 'exhibition' && (r.permanent ? 'wystawa stała' : r.end_date ? 'do ' + day(r.end_date) : 'bez daty końca'), p?.credit].filter(Boolean);
   const top = h`<div class="top"><div><h1>${store.name(it)}</h1><p class="small" style="margin-top:6px">${bits.join(' · ')}</p></div><div class="seg tabs"><button data-t="txt">Treść</button><button data-t="img">Zdjęcia</button></div></div>`;
   if (S.kind === 'ask') { top.lastChild.remove(); m.append(top, approvals(it, decide)); return; }
+  if (S.kind === 'film') { top.lastChild.remove(); $('p', top).remove(); m.append(top, filmView(it, S.film, list => film(it, list))); return; }
   top.querySelectorAll('.tabs button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.t === S.tab); b.onclick = () => { S.tab = b.dataset.t; draw(); }; });
   m.append(top);
-  if (S.tab === 'txt') { m.append(form(it, k => { if (k === 'title' || k === 'name') $('h1').textContent = store.name(it); refreshList(); }, () => { list(); draw(); })); return; }
+  if (S.tab === 'txt') { m.append(form(it, k => { if (k === 'title' || k === 'name') $('h1').textContent = store.name(it); refreshList(); }, () => { list(); draw(); })); if (it.kind === 'exhibition') { const f = it.row.film, b = h`<p class="small" style="margin-top:16px">Film: ${f ? f.author || 'jest' : 'brak'} <button class="link">Pokaż w „Filmy”</button></p>`; b.lastChild.onclick = () => { S.film = store.toWatch(it).length ? 'new' : f ? 'has' : 'none'; S.kind = 'film'; S.key = keyOf(it); S.q = $('#q').value = ''; list_(); }; m.append(b); } return; }
   const note = sourceNote(it, PHOTO_FIELDS, 'inne zdjęcia', () => { list(); draw(); }); if (note) { note.style.marginBottom = '16px'; m.append(note); }
   for (const c of store.pendingOf(it)) if (c.action !== 'fields' || PHOTO_FIELDS.some(f => f in c.payload)) { m.append(h`<p class="note" style="margin-bottom:16px">Czeka na zgodę: ${{fields: 'zdjęcia', frame: 'kadr', review: 'decyzja o wystawie', no_photo: 'bez zdjęcia'}[c.action]} (${c.author_email})</p>`); }
   const why = photoProblem(r, checker.status), added = url => { S.change = false; S.sel = 0; checker.set(url, 'ok'); list(); draw(); };
@@ -147,7 +152,7 @@ const refreshList = later(() => { if ($('#list')) list(); }, 300);
 // ── Zapis ──
 function bar() {
   if (!$('#bar')) return;
-  const own = store.isOwner(), it = cur(), fresh = it && S.kind !== 'ask' && store.isNew(it), n = store.changed().filter(x => !store.isNew(x)).length, t = $('#barText');
+  const own = store.isOwner(), it = cur(), fresh = it && S.kind !== 'ask' && S.kind !== 'film' && store.isNew(it), n = store.changed().filter(x => !store.isNew(x)).length, t = $('#barText');
   $('#bar').hidden = !fresh && !n && !S.error;
   $('#undo').textContent = fresh ? (own ? 'Odrzuć' : 'Zaproponuj odrzucenie') : 'Cofnij zmiany'; $('#save').textContent = S.busy ? 'Zapisuję…' : fresh ? (own ? 'Wpuść do aplikacji' : 'Zaproponuj wpuszczenie') : S.error ? 'Spróbuj ponownie' : own ? 'Opublikuj' : 'Wyślij do zgody';
   $('#undo').disabled = $('#save').disabled = S.busy; t.classList.toggle('error', !!S.error);
@@ -184,6 +189,18 @@ async function decide(changes, ok) {
   await act(async () => { try { for (const c of changes) { await store.decide(c, ok); done++; } } finally { if (done) await store.load(); } });
   if (done) { toast(ok ? `Przyjęte: ${done}. Aplikacja pokaże to po następnym pobraniu danych.` : 'Odrzucone. Nic się nie zmieniło.'); if (store.pendingOf(it).length) { list(); draw(); } else step(); }
 }
+/** Decyzja o filmie i od razu następna pozycja. */
+async function film(it, list) {
+  const l = pool(), i = l.indexOf(it); let r;
+  await act(async () => { for (const p of list) r = await store.decideFilm(it, p); await store.loadChanges(); });
+  if (!r) return;
+  const p = list.at(-1); toast(r === 'pending' ? SENT : p.status === 'accepted' ? `Film jest w aplikacji: „${store.name(it)}”` : 'Film odrzucony', r === 'accepted' && S.film === 'new' ? 'Cofnij' : null, () => { const c = store.changes.find(x => x.action === 'film' && x.item_id === it.id && x.status === 'accepted'); if (c) act(async () => { await store.undoChange(c); await store.load(); S.kind = 'film'; S.film = 'new'; S.view = null; S.key = keyOf(it); list_(); }); });
+  if (S.kind !== 'film' || cur() !== it) return list_();
+  const now = pool(); if (!now.includes(it)) { const next = l.slice(i + 1).find(x => now.includes(x)) || now[0]; S.key = next ? keyOf(next) : null; }
+  list_(); $('#main').scrollTop = 0;
+}
+const list_ = () => { list(); draw(); $('.item[aria-current=true]')?.scrollIntoView({block: 'nearest'}); };
+addEventListener('keydown', e => { if (S.kind !== 'film' || S.view || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input,textarea,select,dialog')) return; const b = $(`#main [data-key="${CSS.escape(e.key.toLowerCase())}"]`); if (b && !S.busy) { e.preventDefault(); b.click(); } });
 async function undoChange(c) {
   if (changedSince(c) && !confirm('To samo zmieniono później jeszcze raz. Cofnięcie wróci do stanu sprzed tej starszej zmiany. Cofnąć?')) return;
   if (await act(async () => { await store.undoChange(c); await store.load(); })) { toast('Cofnięte'); list(); draw(); }
@@ -197,10 +214,9 @@ async function save() {
   const it = cur(), fresh = it && store.isNew(it);
   if (fresh) { let r; if (await act(async () => { r = await store.review(it, 'approved'); })) { toast(r === 'pending' ? SENT : `„${store.name(it)}” jest w aplikacji`); step(it); } return; }
   const todo = store.changed().filter(x => !store.isNew(x)); let done = 0, sent = false;
-  const crops = todo.some(x => store.photos(x).some(p => p.url in store.frameDrafts));
   // Po kolei; błąd jednej nie zatrzymuje reszty, a jej zmiany zostają.
   const ok = await act(async () => { const bad = []; for (const x of todo) try { sent = await store.publish(x) === 'pending' || sent; done++; } catch (e) { bad.push(e.message); if (!api.who() || e.code === 0) break; } if (bad.length) throw new Error(bad.join(' ')); });
-  if (done) toast(sent ? SENT : `Zapisane: ${done}. Aplikacja pokaże to po następnym pobraniu danych.${crops ? ' Kadry dopiero po jej aktualizacji.' : ''}`);
+  if (done) toast(sent ? SENT : `Zapisane: ${done}. Aplikacja pokaże to po następnym pobraniu danych.`);
   if (ok || done) draw();
 }
 async function undo() {
