@@ -52,6 +52,7 @@ export function problem(it, draft = {}) {
     if (r.price !== null && !text(r.price)) return 'Cena: wpisz cenę albo wybierz „Wstęp wolny”.';
     if (!web(r.source_url)) return 'Strona wystawy: podaj pełny adres, z https://.';
   }
+  if (r.ticket_url && !url(r.ticket_url)) return 'Kasa online: podaj pełny adres, z https://, albo zostaw puste.';
   if (PHOTO_FIELDS.some(f => f in draft) && photosOf(r).some(p => !url(p.url))) return 'Adres zdjęcia musi zaczynać się od https://.';
   return null;
 }

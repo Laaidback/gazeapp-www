@@ -10,8 +10,8 @@ export const isOwner = () => me?.role === 'owner';
 let cities = {};
 export const today = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Warsaw'});
 const COLS = {
-  exhibition: 'id,venue_id,title,subtitle,start_date,end_date,topic,price,description,source_url,photo_url,photo_credit,photos,permanent,review,film',
-  venue: 'id,city_id,name,district,address,hours,prices,free_day,description,website,photo_url,photo_credit,photos',
+  exhibition: 'id,venue_id,title,subtitle,start_date,end_date,topic,price,description,source_url,photo_url,photo_credit,photos,permanent,review,film,ticket_url',
+  venue: 'id,city_id,name,district,address,hours,prices,free_day,description,website,photo_url,photo_credit,photos,ticket_url',
 };
 const TABLE = {exhibition: 'exhibitions', venue: 'venues'};
 const EDITS = 'panel_edits?select=kind,item_id,field,value,base,source_changed_at';

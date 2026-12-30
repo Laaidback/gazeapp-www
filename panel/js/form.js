@@ -5,8 +5,8 @@ export const TOPICS = {contemporary: 'Sztuka współczesna', history: 'Historia'
 const UNKNOWN = ['cena nieznana', 'cena wkrótce'];
 const FIELDS = {
   exhibition: [['title', 'Tytuł', 'full'], ['subtitle', 'Podtytuł', 'full'], ['start_date', 'Od', '', 'date'], ['end_date', 'Do', '', 'end'], ['topic', 'Temat', '', 'topic'], ['price', 'Cena', 'full', 'price'],
-    ['description', 'Opis', 'full', 'area'], ['source_url', 'Strona wystawy', 'full']],
-  venue: [['name', 'Nazwa', 'full'], ['address', 'Adres'], ['hours', 'Godziny'], ['prices', 'Ceny', 'full'], ['free_day', 'Darmowy dzień', '', 'maybe'], ['description', 'Opis', 'full', 'area'], ['website', 'Strona', 'full']],
+    ['description', 'Opis', 'full', 'area'], ['source_url', 'Strona wystawy', 'full'], ['ticket_url', 'Kasa tej wystawy (puste = kasa muzeum)', 'full', 'maybe']],
+  venue: [['name', 'Nazwa', 'full'], ['address', 'Adres'], ['hours', 'Godziny'], ['prices', 'Ceny', 'full'], ['free_day', 'Darmowy dzień', '', 'maybe'], ['description', 'Opis', 'full', 'area'], ['website', 'Strona', 'full'], ['ticket_url', 'Kasa online', 'full', 'maybe']],
 };
 export const LABELS = Object.fromEntries(Object.values(FIELDS).flat().map(f => [f[0], f[1]]));
 export const show = (f, v) => v == null ? {end_date: 'bez daty końca', price: 'wstęp wolny'}[f] || 'puste' : f === 'topic' ? TOPICS[v] : f.endsWith('_date') ? day(v) : v === '' ? 'puste' : v;
