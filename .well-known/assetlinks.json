@@ -3,6 +3,14 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
+      "package_name": "pl.gazeapp",
+      "sha256_cert_fingerprints": ["59:98:7C:F2:2E:C2:6A:F5:0D:7E:92:C7:CA:80:0F:0F:1F:56:6A:05:D6:00:9D:A0:92:39:77:77:41:A2:DA:A0"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
       "package_name": "pl.wystawy.app",
       "sha256_cert_fingerprints": ["59:98:7C:F2:2E:C2:6A:F5:0D:7E:92:C7:CA:80:0F:0F:1F:56:6A:05:D6:00:9D:A0:92:39:77:77:41:A2:DA:A0"]
     }
